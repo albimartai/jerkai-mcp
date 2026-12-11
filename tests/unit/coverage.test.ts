@@ -162,13 +162,10 @@ describe("AC-CV6: read-only enforcement, code-level guard", () => {
 });
 
 describe("AC-CV7: credential and payload isolation", () => {
-  it("reads only MCP_DATABASE_URL from process.env, never DATABASE_URL or any other named secret", () => {
-    const dbSource = readFileSync(join(srcDir, "db.ts"), "utf8");
-    const envReads = [...dbSource.matchAll(/process\.env\.(\w+)/g)].map((match) => match[1]);
-
-    expect(envReads.length).toBeGreaterThan(0);
-    expect(new Set(envReads)).toEqual(new Set(["MCP_DATABASE_URL"]));
-  });
+  // Retired 2026-12-11 by PRD "Per-User Coverage Scoping" (Slice 4) §4: the
+  // "reads only MCP_DATABASE_URL" assertion is replaced by AC-US9
+  // (tests/unit/user-scoping.test.ts), which allows exactly
+  // {MCP_DATABASE_URL, MCP_USER_ID} in src/db.ts and neither key anywhere else.
 
   it("the query's column list never references raw_payload", () => {
     expect(/raw_payload/i.test(COVERAGE_QUERY_SQL)).toBe(false);
@@ -176,8 +173,12 @@ describe("AC-CV7: credential and payload isolation", () => {
 
   it("never logs the raw connection error, even though it may embed a credential", async () => {
     const originalUrl = process.env.MCP_DATABASE_URL;
+    // Slice 4 §4: a configured user id, so queryCoverage reaches the driver's
+    // catch instead of the no-user short-circuit.
+    const originalUserId = process.env.MCP_USER_ID;
     const secretMarker = "sk_test_marker_should_never_leak";
     process.env.MCP_DATABASE_URL = `postgres://user:${secretMarker}@invalid.invalid/db`; // gitleaks:allow — fake marker, not a real credential
+    process.env.MCP_USER_ID = "7";
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
@@ -190,6 +191,8 @@ describe("AC-CV7: credential and payload isolation", () => {
       errorSpy.mockRestore();
       if (originalUrl === undefined) delete process.env.MCP_DATABASE_URL;
       else process.env.MCP_DATABASE_URL = originalUrl;
+      if (originalUserId === undefined) delete process.env.MCP_USER_ID;
+      else process.env.MCP_USER_ID = originalUserId;
     }
   });
 });
