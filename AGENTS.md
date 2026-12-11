@@ -19,7 +19,11 @@ Four rules. Each is enforced by a test or script, so breaking one fails the suit
   change that narrows this constraint, not a config change around it. The exception is
   exactly `@neondatabase/serverless`, imported from `src/db.ts` alone, reading exactly one
   credential (`MCP_DATABASE_URL`, a read-only role) and running exactly one query (a grouped
-  `SELECT` over `biometric_readings`, scoped to this server's own registered metrics). No
+  `SELECT` over `biometric_readings`, scoped to this server's own registered metrics and to
+  one configured user's rows, `user_id = $3`, with that id read from `MCP_USER_ID`, a
+  non-secret setting read in `src/db.ts` alone; "Per-User Coverage Scoping", 2026-12-11).
+  With no valid `MCP_USER_ID` the query never runs and coverage is `null` with a no-user
+  caveat. `users` is never read. No
   ORM, no ad hoc SQL beyond that one query, no write statement, no second credential, no
   table beyond the one queried. Any new driver, credential, table or write path is a scope
   change needing its own PRD, same as before.
@@ -27,7 +31,10 @@ Four rules. Each is enforced by a test or script, so breaking one fails the suit
   to admit `@neondatabase/serverless`), "AC-MF1b-2" (AST import walk, scoped to `src/db.ts`)
   and "DoD 5: no hardcoded unit values or SQL write-statement strings under src/" (narrowed
   to admit `SELECT`); `tests/unit/coverage.test.ts` → "AC-CV6" (no write keyword in
-  `src/db.ts`'s own query text) and "AC-CV12" (the narrowed guards re-exercised directly).
+  `src/db.ts`'s own query text) and "AC-CV12" (the narrowed guards re-exercised directly);
+  `tests/unit/user-scoping.test.ts` → "AC-US6" (user predicate bound as a parameter, relation
+  allow-list) and "AC-US9" (`MCP_USER_ID` read in `src/db.ts` alone), plus
+  `tests/integration/user-scoping.test.ts` → "AC-US3" (another user's rows never reach the response).
 - **Input and output schemas are closed** (`z.object({...}).strict()`), at the root and at
   the array item. The runtime key whitelist in `src/schema-guards.ts` is the second gate.
   *Enforced by:* `tests/unit/schema-guards.test.ts` → "AC-MF1c-1", "AC-MF1c-2" and

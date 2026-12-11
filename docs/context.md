@@ -67,14 +67,18 @@ narrows and why.
 Two tools are shipped so far. **`list_available_metrics`** (2026-07-29) answers **which
 biometric axes are queryable, and from which source system** — and, since "Coverage Values
 over Read-Only Postgres" (2026-08-06), **their real coverage**: unit, date range, day count
-and gap days, read from `biometric_readings` over the read-only role above. A coverage-query
+and gap days, read from `biometric_readings` over the read-only role above. Since
+"Per-User Coverage Scoping" (2026-12-11), coverage counts only one configured person's rows
+(`MCP_USER_ID`); with no valid user configured, no query runs and every coverage field is
+`null` with a caveat saying so. A coverage-query
 failure degrades every field to `null` rather than erroring the call.
 **`describe_metric`** (2026-08-03) answers a different question per axis: **where it sits in
 the driver tree above, and whether it is a directly measured quantity or a vendor-computed
 composite** — it still opens no database connection and still never reports coverage; its
 own PRD excludes that by name. Slice 1's spec is
 `docs/prd/mcp-server-foundations-metric-registry.md`; the coverage slice's is
-`docs/prd/coverage-values-over-read-only-postgres.md`. The response contracts themselves
+`docs/prd/coverage-values-over-read-only-postgres.md`; the per-user slice's is
+`docs/prd/per-user-coverage-scoping.md`. The response contracts themselves
 are in README.
 
 ## The two boundaries the tool description must carry

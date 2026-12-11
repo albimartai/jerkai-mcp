@@ -8,7 +8,9 @@ It exposes two tools, `list_available_metrics` and `describe_metric`. `describe_
 touches no database and holds no credential. `list_available_metrics` does now: it opens a
 single read-only Postgres connection (`MCP_DATABASE_URL`, a role scoped to `SELECT` on
 `biometric_readings` alone) to report real coverage — unit, date range, day count and gap
-days — per metric axis. A coverage-query failure degrades every field to `null` rather than
+days — per metric axis, counting only the readings of one configured person (`MCP_USER_ID`,
+their jerkai `users.id`) and never anyone else's. A coverage-query failure degrades every
+field to `null` rather than
 erroring the call; see [`AGENTS.md`](AGENTS.md) for the narrowed "no database" constraint
 this slice is the named exception to.
 
@@ -18,9 +20,12 @@ this slice is the named exception to.
 npm install && npm run build && node dist/server.js
 ```
 
-Set `MCP_DATABASE_URL` (see [`.env.example`](.env.example)) for real coverage values from
-`list_available_metrics`; without it, the call still succeeds, with every coverage field
-`null` and a caveat naming coverage as unavailable for that call.
+Set `MCP_DATABASE_URL` and `MCP_USER_ID` (see [`.env.example`](.env.example)) for real
+coverage values from `list_available_metrics`. Without `MCP_USER_ID`, or with a value that
+is not a plain positive integer, no coverage query runs at all: the call still succeeds,
+with every coverage field `null` and a caveat saying no user is configured. Without
+`MCP_DATABASE_URL`, or if the database can't be reached, every coverage field is `null` and
+a caveat names coverage as unavailable for that call.
 
 The server speaks JSON-RPC over stdio. `stdout` carries protocol frames and nothing else;
 all diagnostics go to `stderr`.
@@ -64,7 +69,10 @@ returns:
 ```
 
 Coverage is real: `dayCount`, `earliestDay`, `latestDay` and `gapDays` come from a grouped
-read over `biometric_readings`, scoped to exactly this server's registered metric axes.
+read over `biometric_readings`, scoped to exactly this server's registered metric axes and
+to the configured user's own rows (`user_id`, bound as a query parameter). If that user has
+no rows for any registered axis, every `dayCount` is `0` and a caveat says the configured
+id may be wrong.
 `dayCount` is `0`, never `null`, for a metric with zero ingested rows — a real, honest
 answer, since the query ran and found nothing. `null` means the opposite: the coverage
 query did not run to completion (an unset `MCP_DATABASE_URL`, a connection failure) or, for

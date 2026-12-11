@@ -17,6 +17,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../src/db.js", () => ({
   COVERAGE_QUERY_SQL: "-- mocked in this file; see coverage.test.ts for real-SQL assertions",
   queryCoverage: vi.fn(),
+  // Slice 4 §4: a configured user id, so buildResult stays on the
+  // query-failure path these AC-CV3/AC-CV7 tests exercise.
+  getConfiguredUserId: vi.fn(() => 7),
 }));
 
 import { queryCoverage } from "../../src/db.js";

@@ -30,6 +30,10 @@ export default defineConfig({
           name: "integration",
           environment: "node",
           include: ["tests/integration/**/*.test.ts"],
+          // PRD "Per-User Coverage Scoping" §5.6: every integration file
+          // reseeds the same shared fixture in beforeAll, so files run one at
+          // a time and no file reads while another reseeds.
+          fileParallelism: false,
         },
       },
     ],
