@@ -59,7 +59,9 @@ type CoverageRow = {
 };
 
 /** A canonical positive integer: no sign, no leading zero, no whitespace, no decimal point (PRD §3.1). */
-const CANONICAL_USER_ID = /^[1-9][0-9]*$/;
+const CANONICAL_USER_ID = /^[1-9][0-9]{0,9}$/;
+/** `users.id` is a Postgres `serial` (int4); anything above this cannot be a real id. */
+const MAX_USER_ID = 2147483647;
 
 /**
  * The configured user's `users.id`, read from `MCP_USER_ID` on every call
@@ -72,7 +74,8 @@ const CANONICAL_USER_ID = /^[1-9][0-9]*$/;
 export function getConfiguredUserId(): number | null {
   const raw = process.env.MCP_USER_ID;
   if (raw === undefined || !CANONICAL_USER_ID.test(raw)) return null;
-  return Number(raw);
+  const id = Number(raw);
+  return id <= MAX_USER_ID ? id : null;
 }
 
 /**

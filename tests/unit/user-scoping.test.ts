@@ -38,7 +38,7 @@ import {
   NO_READINGS_FOR_USER_CAVEAT,
   NO_USER_CONFIGURED_CAVEAT,
 } from "../../src/caveats.js";
-import { COVERAGE_QUERY_SQL } from "../../src/db.js";
+import { COVERAGE_QUERY_SQL, getConfiguredUserId } from "../../src/db.js";
 import {
   TOOL_DESCRIPTION,
   buildResult,
@@ -128,7 +128,7 @@ describe("AC-US1: no user configured, bare case", () => {
 });
 
 describe("AC-US2: malformed user id counts as unconfigured", () => {
-  it.each(["", "0", "-1", "07", " 7", "7.0", "abc"])(
+  it.each(["", "0", "-1", "07", " 7", "7.0", "abc", "2147483648", "99999999999"])(
     "MCP_USER_ID=%j behaves exactly as AC-US1",
     async (value) => {
       process.env.MCP_USER_ID = value;
@@ -140,6 +140,15 @@ describe("AC-US2: malformed user id counts as unconfigured", () => {
       expectNoUserOutcome(response.structuredContent);
     },
   );
+});
+
+describe("AC-US2: the int4 boundary", () => {
+  it("accepts the largest int4 and rejects one above it", () => {
+    process.env.MCP_USER_ID = "2147483647";
+    expect(getConfiguredUserId()).toBe(2147483647);
+    process.env.MCP_USER_ID = "2147483648";
+    expect(getConfiguredUserId()).toBeNull();
+  });
 });
 
 /**
