@@ -9,7 +9,7 @@
 > **Written outside the vault.** This draft was authored in Claude Duet, which cannot reach the Obsidian
 > Career vault. Every vault-side source the jerkai-spec stance normally reads (Build Failure Ledger, vault
 > Definition of Ready & Done, Decision Log, Build PRD Template, Architecture & Data Model) is **unread** and
-> is listed in §0 item 7 as unverified. No Decision Log id is cited as fact anywhere below.
+> is listed in §0 item 7 as unverified. No Decision Log id was cited as fact in the original draft; see the note after §0.1.
 
 ---
 
@@ -47,9 +47,9 @@
    (the ids quoted below are as cited in shipped repo files, not re-checked against the log); the Build PRD
    Template (Slice 3's shipped PRD was used as the structural exemplar).
 
-**0.1 Decisions confirmed this session (2026-12-11) — not yet logged**
+**0.1 Decisions confirmed this session (2026-12-11) — logged**
 
-No Decision Log id has been allocated; a decision-log pass is owed.
+> **Note (2026-12-11):** logged as `DL-2026-12-11-a`: a1 coverage is Albert's alone (§0.1a), a2 `MCP_USER_ID` (OQ-1), a3 fail closed plus the no-readings caveat (OQ-3, OQ-4), a4 RLS deferred (OQ-2). Albert confirmed a2-a4 as written.
 
 - **(a) Coverage is Albert's alone.** In his words: "when i engage with the jerkai mcp server, it needs to
   provide data specific to me, not any other users." This makes per-user scoping the next slice, ahead of the
@@ -314,7 +314,7 @@ AC-US5 and AC-US8 carry OQ-4 and OQ-5 with no NFR mapping. No AC uses a user ver
    the no-user outcome; AGENTS.md's database exception still names one table and one query.
 5. Albert's local MCP client config sets `MCP_USER_ID` (manual, after merge); a manual call shows his own
    coverage.
-6. **Product-truth reconciliation flagged in the PR:** (a) decision (a) in §0.1 needs a decision-log pass;
+6. **Product-truth reconciliation flagged in the PR:** (a) decision (a) in §0.1 — logged as `DL-2026-12-11-a` (a1-a4);
    (b) FM-11, widened: jerkai-mcp now also depends on `biometric_readings.user_id`, which nothing in jerkai
    records — add it to the Slice 3 jerkai-side fast-follow alongside the still-stale `jerkai/README.md:63`;
    (c) fast-follows named: "RLS for jerkai_mcp_ro" (OQ-2) and Slice 5 "Multi-source scale registry re-pin"
