@@ -1,6 +1,7 @@
 @AGENTS.md
 @docs/context.md
 @docs/definition-of-ready-and-done.md
+@docs/prd/per-user-coverage-scoping.md
 
 <!--
 Durable, every-session context only.

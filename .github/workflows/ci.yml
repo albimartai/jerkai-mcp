@@ -89,6 +89,10 @@ jobs:
       - name: Integration tests
         env:
           MCP_DATABASE_URL: ${{ steps.neon.outputs.connection_string }}
+          # Fixture user A's fixed id (tests/integration/helpers/coverage-fixture.ts,
+          # FIXTURE_USER_A_ID). Set on the integration and smoke steps only,
+          # never on the unit step (PRD "Per-User Coverage Scoping" DoD 2).
+          MCP_USER_ID: "9001"
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           TZ: Europe/Madrid
         run: npx vitest run --project integration
@@ -96,6 +100,7 @@ jobs:
       - name: Stdio smoke test
         env:
           MCP_DATABASE_URL: ${{ steps.neon.outputs.connection_string }}
+          MCP_USER_ID: "9001"
         run: node scripts/smoke-stdio.mjs
 
       - name: Tear down disposable Neon branch

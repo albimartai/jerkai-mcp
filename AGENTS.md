@@ -19,7 +19,11 @@ Four rules. Each is enforced by a test or script, so breaking one fails the suit
   change that narrows this constraint, not a config change around it. The exception is
   exactly `@neondatabase/serverless`, imported from `src/db.ts` alone, reading exactly one
   credential (`MCP_DATABASE_URL`, a read-only role) and running exactly one query (a grouped
-  `SELECT` over `biometric_readings`, scoped to this server's own registered metrics). No
+  `SELECT` over `biometric_readings`, scoped to this server's own registered metrics and to
+  one configured user's rows, `user_id = $3`, with that id read from `MCP_USER_ID`, a
+  non-secret setting read in `src/db.ts` alone; "Per-User Coverage Scoping", 2026-12-11).
+  With no valid `MCP_USER_ID` the query never runs and coverage is `null` with a no-user
+  caveat. `users` is never read. No
   ORM, no ad hoc SQL beyond that one query, no write statement, no second credential, no
   table beyond the one queried. Any new driver, credential, table or write path is a scope
   change needing its own PRD, same as before.
