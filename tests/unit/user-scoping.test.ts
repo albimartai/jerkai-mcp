@@ -162,7 +162,7 @@ function scopingProblems(sqlText: string): string[] {
   if (boundUserPredicates < tableReferences) {
     problems.push("references biometric_readings without its own user_id = $n predicate");
   }
-  if (/\buser_id\s*=\s*(?!\$\d)/.test(sql)) problems.push("compares user_id to something other than a parameter");
+  if (/\buser_id\s*=(?!\s*\$\d)/.test(sql)) problems.push("compares user_id to something other than a parameter");
 
   return problems;
 }
