@@ -23,6 +23,12 @@ export type CoverageAggregate = {
  * which would shift earliestDay/latestDay by a calendar day depending on the
  * process's TZ and fail `OutputSchema.parse`'s `z.number()` on a successful
  * query (NFR-I). `raw_payload` is never selected (NFR-H).
+ *
+ * Per-User Coverage Scoping (Slice 4): every row counted belongs to the one
+ * configured user. The user id is bound as `$3`, never spliced into the text
+ * (NFR-M), and `biometric_readings` is the only relation this query names, in
+ * one select, so no subquery or join can count another user's rows (NFR-L,
+ * NFR-N; jerkai NFR-68's landmine).
  */
 export const COVERAGE_QUERY_SQL = `
 select
@@ -33,7 +39,8 @@ select
   to_char(max(reading_date), 'YYYY-MM-DD') as max_day,
   array_agg(distinct unit) filter (where unit is not null) as distinct_units
 from biometric_readings
-where (source, metric) in (select unnest($1::text[]), unnest($2::text[]))
+where user_id = $3
+  and (source, metric) in (select unnest($1::text[]), unnest($2::text[]))
 group by source, metric
 `.trim();
 
@@ -51,6 +58,23 @@ type CoverageRow = {
   distinct_units: string[] | null;
 };
 
+/** A canonical positive integer: no sign, no leading zero, no whitespace, no decimal point (PRD §3.1). */
+const CANONICAL_USER_ID = /^[1-9][0-9]*$/;
+
+/**
+ * The configured user's `users.id`, read from `MCP_USER_ID` on every call
+ * (never cached at import), or `null` when it is unset or not a canonical
+ * positive integer string (§3.1). `null` means "no user configured": no
+ * coverage query may run (OQ-3, NFR-L). This module is the only place either
+ * environment variable is read (NFR-O). The value is configuration, not a
+ * secret, but it is never logged.
+ */
+export function getConfiguredUserId(): number | null {
+  const raw = process.env.MCP_USER_ID;
+  if (raw === undefined || !CANONICAL_USER_ID.test(raw)) return null;
+  return Number(raw);
+}
+
 /**
  * Lazily initialized: this module holds no client at import time, so
  * `describe_metric` (no DB access at all) is unaffected by this file simply
@@ -65,22 +89,27 @@ function getClient() {
 }
 
 /**
- * Runs the single grouped coverage query. Returns a map of raw aggregates
- * keyed by `coverageKey`, or `null` as the failure sentinel on any error
- * (connection, timeout, or an unset MCP_DATABASE_URL) — this function never
- * throws past its own boundary (§3's failure mode, NFR-I). No thrown or
- * logged message ever contains the connection string (NFR-H).
+ * Runs the single grouped coverage query for the configured user only.
+ * Returns a map of raw aggregates keyed by `coverageKey`, or `null` as the
+ * failure sentinel on any error (connection, timeout, or an unset
+ * MCP_DATABASE_URL) — this function never throws past its own boundary (§3's
+ * failure mode, NFR-I). No thrown or logged message ever contains the
+ * connection string (NFR-H). With no configured user it returns `null`
+ * without connecting at all (fail closed, NFR-L); `buildResult` checks the
+ * same condition first so it can say which of the two happened.
  */
 export async function queryCoverage(
   pairs: readonly { source: string; metric: string }[],
 ): Promise<Map<string, CoverageAggregate> | null> {
+  const userId = getConfiguredUserId();
+  if (userId === null) return null;
   if (pairs.length === 0) return new Map();
 
   try {
     const sql = getClient();
     const sources = pairs.map((pair) => pair.source);
     const metrics = pairs.map((pair) => pair.metric);
-    const rows = (await sql.query(COVERAGE_QUERY_SQL, [sources, metrics])) as CoverageRow[];
+    const rows = (await sql.query(COVERAGE_QUERY_SQL, [sources, metrics, userId])) as CoverageRow[];
 
     const result = new Map<string, CoverageAggregate>();
     for (const row of rows) {

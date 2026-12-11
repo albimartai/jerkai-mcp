@@ -62,10 +62,29 @@ export const COVERAGE_UNAVAILABLE_CAVEAT =
   "Coverage was unavailable for this call: the underlying data store could not be reached, so every coverage field below is null rather than a guess.";
 
 /**
+ * Per-User Coverage Scoping (Slice 4) §3.3: no canonical `MCP_USER_ID` is
+ * configured, so no coverage query ran. Says "coverage" and "unavailable"
+ * (AC-MF7a) and never claims the data store could not be reached.
+ */
+export const NO_USER_CONFIGURED_CAVEAT =
+  "Coverage was unavailable for this call: no user is configured on this server, so no coverage query ran and every coverage field below is null. Coverage is only ever reported for one configured person.";
+
+/**
+ * §3.3: the configured user has zero rows for every registered metric. The
+ * server cannot check whether the id exists (OQ-1, OQ-4), so it says so.
+ */
+export const NO_READINGS_FOR_USER_CAVEAT =
+  "The configured user has no readings for any metric here, so every day count is 0. If that is unexpected, the configured user id may be wrong; this server cannot check it.";
+
+/**
  * Builds the caveat list for a given metric set. Pure and order-stable: the
  * fixed limitations first, then whatever the metric list itself warrants.
  *
- * `options.coverageUnavailable` is OQ-2's signal (a DB-failure call). A
+ * `options.coverageUnavailable` is OQ-2's signal (a DB-failure call), and
+ * `options.noUserConfigured` is Slice 4's (no query ran at all). The
+ * no-readings caveat is derived from the entries: only an exact `0` counts
+ * as zero, never a `null` or missing `dayCount` (NFR-J), so it cannot appear
+ * on either null path. A
  * per-metric unit-conflict caveat (OQ-1) is derived from the entries
  * themselves, not a separately threaded list: an entry with `dayCount > 0`
  * (real data exists) and `unit === null` can only mean the query found zero
@@ -75,17 +94,23 @@ export const COVERAGE_UNAVAILABLE_CAVEAT =
  */
 export function deriveCaveats(
   metrics: readonly CaveatMetricInput[],
-  options: { coverageUnavailable?: boolean } = {},
+  options: { coverageUnavailable?: boolean; noUserConfigured?: boolean } = {},
 ): string[] {
   const caveats: string[] = [NO_NUTRITION_CAVEAT, NO_CAUSE_CAVEAT];
 
-  if (options.coverageUnavailable) {
+  if (options.noUserConfigured) {
+    caveats.push(NO_USER_CONFIGURED_CAVEAT);
+  } else if (options.coverageUnavailable) {
     caveats.push(COVERAGE_UNAVAILABLE_CAVEAT);
   }
 
   if (metrics.length === 0) {
     caveats.push(EMPTY_REGISTRY_CAVEAT);
     return caveats;
+  }
+
+  if (metrics.every((entry) => entry.dayCount === 0)) {
+    caveats.push(NO_READINGS_FOR_USER_CAVEAT);
   }
 
   for (const entry of metrics) {

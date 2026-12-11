@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { deriveCaveats } from "../caveats.js";
 import { DASHBOARD_METRICS, type MetricDefinition } from "../config.js";
-import { coverageKey, queryCoverage, type CoverageAggregate } from "../db.js";
+import { coverageKey, getConfiguredUserId, queryCoverage, type CoverageAggregate } from "../db.js";
 import { assertDomainKeys } from "../schema-guards.js";
 
 export const TOOL_NAME = "list_available_metrics";
@@ -18,7 +18,7 @@ export const TOOL_DESCRIPTION = [
   "List the biometric metric axes this server knows about, with their source system and stored metric name.",
   "Scope limits: this server holds no nutrition or energy-balance data, so it cannot answer questions about calories, macros or intake.",
   "It reports observations only, and any co-movement between metrics is correlation that states no cause.",
-  "Coverage detail (unit, earliest/latest day, day count and gap days) reflects real ingested data per metric axis; a metric with no rows yet reports a day count of 0, and every other coverage field is null until this server has something to report.",
+  "Coverage detail (unit, earliest/latest day, day count and gap days) reflects one configured person's own readings per metric axis, never anyone else's; a metric with no rows yet reports a day count of 0, and every other coverage field is null until this server has something to report.",
 ].join(" ");
 
 /** No arguments, and no room for any (NFR-A). */
@@ -141,16 +141,21 @@ export async function buildResult(
   registry: Record<string, MetricDefinition> = DASHBOARD_METRICS,
 ): Promise<ListAvailableMetricsResult> {
   const definitions = Object.values(registry);
+  // Slice 4 §3.3: with no configured user, no query is issued at all (fail
+  // closed, NFR-L) and the caveat says why, rather than blaming the store.
+  const noUserConfigured = getConfiguredUserId() === null;
   // queryCoverage's own contract is to never throw past its boundary (§3's
   // failure mode) — this catch is a second, structural line of defense
   // against that contract ever being violated by a future regression, so a
   // thrown error (which could embed MCP_DATABASE_URL) never reaches a caller
   // or a logger from here (NFR-H).
-  let aggregates: Map<string, CoverageAggregate> | null;
-  try {
-    aggregates = await queryCoverage(definitions);
-  } catch {
-    aggregates = null;
+  let aggregates: Map<string, CoverageAggregate> | null = null;
+  if (!noUserConfigured) {
+    try {
+      aggregates = await queryCoverage(definitions);
+    } catch {
+      aggregates = null;
+    }
   }
 
   const metrics = Object.entries(registry).map(([key, definition]) =>
@@ -158,7 +163,10 @@ export async function buildResult(
   );
   const payload = {
     metrics,
-    caveats: deriveCaveats(metrics, { coverageUnavailable: aggregates === null }),
+    caveats: deriveCaveats(metrics, {
+      noUserConfigured,
+      coverageUnavailable: !noUserConfigured && aggregates === null,
+    }),
   };
 
   assertDomainKeys(payload);
